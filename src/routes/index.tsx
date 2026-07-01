@@ -82,6 +82,7 @@ function Index() {
               radius={config.style.radius}
               holoIntensity={config.style.holoIntensity}
               particleDensity={config.style.particleDensity}
+              layers={config.layers}
             />
           )}
         </div>

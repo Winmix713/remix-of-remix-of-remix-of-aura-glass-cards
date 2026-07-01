@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { DEFAULT_CONFIG, STORAGE_KEY, type CardConfig } from "./config";
+import { DEFAULT_CONFIG, STORAGE_KEY, hydrateConfig, type CardConfig } from "./config";
 
 function readStored(): CardConfig | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CardConfig>;
-    // shallow merge to survive schema additions
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
-      content: { ...DEFAULT_CONFIG.content, ...(parsed.content ?? {}) },
-      image: { ...DEFAULT_CONFIG.image, ...(parsed.image ?? {}) },
-      style: { ...DEFAULT_CONFIG.style, ...(parsed.style ?? {}) },
-      rarity: parsed.rarity ?? DEFAULT_CONFIG.rarity,
-    };
+    return hydrateConfig(JSON.parse(raw));
   } catch {
     return null;
   }

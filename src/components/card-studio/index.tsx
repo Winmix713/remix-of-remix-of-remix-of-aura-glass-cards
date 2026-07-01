@@ -28,6 +28,8 @@ import {
 } from "@/components/liquid-glass-card/config";
 import type { Rarity } from "@/components/liquid-glass-card/types";
 import { exportCardZip } from "./export";
+import { LayersPanel } from "./layers-panel";
+import type { LayerConfigMap } from "@/components/liquid-glass-card/layers";
 
 interface Props {
   config: CardConfig;
@@ -203,11 +205,12 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
 
       <div className="px-5 pt-4 pb-5">
         <Tabs defaultValue="content" className="w-full">
-          <TabsList className="w-full grid grid-cols-4 bg-white/5 border border-white/10">
+          <TabsList className="w-full grid grid-cols-5 bg-white/5 border border-white/10">
             <TabsTrigger value="content" className="text-xs">Content</TabsTrigger>
             <TabsTrigger value="image" className="text-xs">Image</TabsTrigger>
             <TabsTrigger value="theme" className="text-xs">Theme</TabsTrigger>
             <TabsTrigger value="style" className="text-xs">Style</TabsTrigger>
+            <TabsTrigger value="layers" className="text-xs">Layers</TabsTrigger>
           </TabsList>
 
           {/* CONTENT */}
@@ -417,6 +420,14 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
                 />
               </div>
             </div>
+          </TabsContent>
+
+          {/* LAYERS */}
+          <TabsContent value="layers" className="mt-4">
+            <LayersPanel
+              layers={config.layers}
+              onChange={(next: LayerConfigMap) => update({ layers: next })}
+            />
           </TabsContent>
         </Tabs>
       </div>

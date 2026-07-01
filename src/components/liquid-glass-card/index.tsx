@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 
 import { initHoloShader, type HoloState } from "./holo-shader";
+import { DEFAULT_LAYERS, applyLayer, type LayerConfigMap, type LayerId } from "./layers";
 import type { LiquidGlassCardProps, Rarity } from "./types";
 
 export type { LiquidGlassCardProps, Rarity, Chip } from "./types";
@@ -47,7 +48,12 @@ export function LiquidGlassCard({
   radius,
   holoIntensity,
   particleDensity = 1,
+  layers,
 }: LiquidGlassCardProps) {
+  const L: LayerConfigMap = layers ?? DEFAULT_LAYERS;
+  const layerProps = (id: LayerId) => ({
+    "data-layer": id as string,
+  });
   const cardRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<HoloState & { tx: number; ty: number; ttx: number; tty: number; ho: number }>({
@@ -178,9 +184,9 @@ export function LiquidGlassCard({
     };
   }, [rarity]);
 
-  const particleCount = Math.max(0, Math.round(RARITY_PARTICLES[rarity] * particleDensity));
+  const particleCount = Math.max(0, Math.round(RARITY_PARTICLES[rarity] * particleDensity * L.particles.density));
   const accessibleLabel = `${title}${titleAccent ? " " + titleAccent : ""} — ${rarity} card`;
-  const effectiveRadius = radius ?? 34;
+  const effectiveRadius = radius ?? L.outer.radius;
   const styleOverrides: React.CSSProperties = {};
   if (titleGradient) {
     (styleOverrides as Record<string, string>)["--gold-1"] = titleGradient[0];
@@ -202,7 +208,9 @@ export function LiquidGlassCard({
       role="article"
       aria-label={accessibleLabel}
       data-rarity={rarity}
+      data-layer="outer"
       className="dok-card"
+      hidden={!L.outer.visible}
       style={
         {
           "--card-w": "min(100%, 372px)",
@@ -221,11 +229,11 @@ export function LiquidGlassCard({
           height: "var(--card-h)",
           padding: 6,
           borderRadius: "var(--radius-outer)",
-          border: "1px solid rgba(255, 229, 185, 0.14)",
+          border: `1px solid ${L.outer.borderColor}22`,
           background:
             "linear-gradient(165deg, rgba(255,255,255,0.08), rgba(70,34,15,0.76)), linear-gradient(180deg, rgba(255,214,144,0.06), rgba(0,0,0,0.18))",
           boxShadow:
-            "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 20px 44px rgba(255,240,220,0.04), 0 42px 100px rgba(0,0,0,0.58), 0 0 90px rgba(var(--rarity-glow), 0.10)",
+            `inset 0 1px 0 rgba(255,255,255,0.12), inset 0 20px 44px rgba(255,240,220,0.04), 0 ${42 * L.outer.shadow}px ${100 * L.outer.shadow}px rgba(0,0,0,${0.58 * L.outer.shadow}), 0 0 90px rgba(var(--rarity-glow), 0.10)`,
           transformStyle: "preserve-3d",
           transform: "rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0)",
           transition: "box-shadow 260ms ease",
@@ -234,44 +242,48 @@ export function LiquidGlassCard({
           willChange: "transform",
           fontFamily: fontSans ?? "var(--font-sans)",
           color: "#fff9f0",
+          opacity: L.outer.opacity,
         } as React.CSSProperties
       }
     >
 
       {/* Ambient outer glow */}
       <div
+        {...layerProps("ambient")}
         aria-hidden
-        style={{
+        style={applyLayer(L.ambient, {
           position: "absolute",
           inset: -18,
           borderRadius: 40,
           background:
-            "radial-gradient(340px circle at var(--mx) var(--my), rgba(var(--rarity-glow), 0.12), transparent 62%), radial-gradient(240px circle at 50% 100%, var(--rarity-accent-b), transparent 65%), radial-gradient(220px circle at 15% 18%, var(--rarity-accent-c), transparent 55%)",
-          filter: "blur(18px)",
+            `radial-gradient(340px circle at var(--mx) var(--my), ${L.ambient.color}22, transparent 62%), radial-gradient(240px circle at 50% 100%, var(--rarity-accent-b), transparent 65%), radial-gradient(220px circle at 15% 18%, var(--rarity-accent-c), transparent 55%)`,
+          filter: `blur(${L.ambient.blur}px)`,
           pointerEvents: "none",
           zIndex: 0,
-        }}
+        })}
       />
 
       <div
+        {...layerProps("shell")}
         className="dok-shell"
-        style={{
+        style={applyLayer(L.shell, {
           position: "relative",
           width: "100%",
           height: "100%",
           borderRadius: "var(--radius-inner)",
           overflow: "hidden",
           border: "1px solid rgba(255, 231, 193, 0.16)",
-          background: "linear-gradient(180deg, rgba(18,10,5,0.56), rgba(8,5,3,0.90))",
+          background: `linear-gradient(180deg, ${L.shell.tint}8f, ${L.shell.tint}e5)`,
           zIndex: 1,
-          backdropFilter: "blur(2px)",
-        }}
+          backdropFilter: `blur(${L.shell.blur}px)`,
+        })}
       >
         {/* Media */}
         <div
+          {...layerProps("media")}
           aria-hidden
           className="dok-media"
-          style={{
+          style={applyLayer(L.media, {
             position: "absolute",
             inset: 0,
             zIndex: 0,
@@ -279,44 +291,48 @@ export function LiquidGlassCard({
             backgroundPosition: "center 20%",
             backgroundSize: "cover",
             backgroundRepeat: "no-repeat",
-            transform: "scale(1.05) translate3d(var(--tx), var(--ty), 0)",
+            transform: `scale(${L.media.zoom}) translate3d(var(--tx), var(--ty), 0)`,
             filter: "saturate(1.08) contrast(1.08) brightness(0.95)",
             transition: "transform 220ms ease-out, filter 260ms ease-out",
-          }}
+          })}
         />
         {/* Vignette */}
         <div
+          {...layerProps("vignette")}
           aria-hidden
-          style={{
+          style={applyLayer(L.vignette, {
             position: "absolute",
             inset: 0,
             zIndex: 1,
             pointerEvents: "none",
+            opacity: L.vignette.strength,
             background:
               "radial-gradient(ellipse at 50% 18%, rgba(255,228,170,0.10), transparent 36%), radial-gradient(ellipse at 50% 34%, transparent 32%, rgba(0,0,0,0.10) 60%, rgba(0,0,0,0.58) 100%), linear-gradient(180deg, rgba(255,255,255,0.05), transparent 24%, transparent 62%, rgba(7,4,2,0.34) 100%)",
-          }}
+          })}
         />
         {/* Holo canvas */}
         <canvas
+          {...layerProps("holo")}
           ref={canvasRef}
           aria-hidden
-          style={{
+          style={applyLayer(L.holo, {
             position: "absolute",
             inset: 0,
             zIndex: 2,
             width: "100%",
             height: "100%",
             pointerEvents: "none",
-            opacity: 0.34 * (holoIntensity ?? RARITY_HOLO[rarity].intensity),
+            opacity: 0.34 * (holoIntensity ?? RARITY_HOLO[rarity].intensity) * L.holo.intensity,
             mixBlendMode: "screen",
-          }}
+          })}
 
         />
         {/* Color lights */}
         <div
+          {...layerProps("colorLights")}
           aria-hidden
           className="dok-color-lights"
-          style={{
+          style={applyLayer(L.colorLights, {
             position: "absolute",
             inset: 0,
             zIndex: 3,
@@ -324,48 +340,50 @@ export function LiquidGlassCard({
             background:
               "radial-gradient(240px circle at 18% 22%, var(--rarity-accent-c), transparent 58%), radial-gradient(290px circle at 84% 16%, var(--rarity-accent-a), transparent 62%), radial-gradient(240px circle at 52% 86%, var(--rarity-accent-b), transparent 58%)",
             mixBlendMode: "screen",
-            opacity: 0.94,
             transform: "translate3d(calc(var(--tx) * 0.55), calc(var(--ty) * 0.55), 0)",
             transition: "transform 200ms ease-out, opacity 200ms ease",
-          }}
+          })}
         />
         {/* Liquid glass surface */}
         <div
+          {...layerProps("liquidGlass")}
           aria-hidden
-          style={{
+          style={applyLayer(L.liquidGlass, {
             position: "absolute",
             inset: 14,
             zIndex: 4,
             borderRadius: 26,
             pointerEvents: "none",
             background:
-              "linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.05) 18%, rgba(255,255,255,0.02) 42%, rgba(255,255,255,0.08) 100%), radial-gradient(90% 60% at 50% 0%, rgba(255,255,255,0.20), transparent 72%), linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02) 42%, rgba(255,255,255,0.08) 100%)",
-            border: "1px solid rgba(255,255,255,0.20)",
+              `linear-gradient(180deg, ${L.liquidGlass.tint}2e, ${L.liquidGlass.tint}0d 18%, ${L.liquidGlass.tint}05 42%, ${L.liquidGlass.tint}14 100%), radial-gradient(90% 60% at 50% 0%, ${L.liquidGlass.tint}33, transparent 72%), linear-gradient(135deg, ${L.liquidGlass.tint}1a, ${L.liquidGlass.tint}05 42%, ${L.liquidGlass.tint}14 100%)`,
+            border: `1px solid ${L.liquidGlass.tint}33`,
             boxShadow:
               "inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -10px 18px rgba(255,255,255,0.02), inset 0 0 0 1px rgba(255,255,255,0.05)",
-            backdropFilter: "blur(18px) saturate(145%) contrast(108%)",
+            backdropFilter: `blur(${L.liquidGlass.blur}px) saturate(${L.liquidGlass.saturate}%) contrast(108%)`,
             maskImage: "linear-gradient(to bottom, rgba(0,0,0,0.95), rgba(0,0,0,0.85))",
-          }}
+          })}
         />
         {/* Bottom fade */}
         <div
+          {...layerProps("bottomFade")}
           aria-hidden
-          style={{
+          style={applyLayer(L.bottomFade, {
             position: "absolute",
             inset: "auto 0 0 0",
-            height: "31%",
+            height: `${L.bottomFade.height}%`,
             zIndex: 5,
             pointerEvents: "none",
             background:
-              "linear-gradient(to top, rgba(8,5,3,0.58) 0%, rgba(24,10,18,0.22) 34%, rgba(10,6,3,0.00) 100%)",
+              `linear-gradient(to top, ${L.bottomFade.color}94 0%, ${L.bottomFade.color}38 34%, ${L.bottomFade.color}00 100%)`,
             backdropFilter: "blur(15px) saturate(145%)",
             maskImage: "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 36%, rgba(0,0,0,0) 100%)",
-          }}
+          })}
         />
         {/* Particles */}
         <div
+          {...layerProps("particles")}
           aria-hidden
-          style={{ position: "absolute", inset: 0, zIndex: 6, overflow: "hidden", pointerEvents: "none" }}
+          style={applyLayer(L.particles, { position: "absolute", inset: 0, zIndex: 6, overflow: "hidden", pointerEvents: "none" })}
         >
           {Array.from({ length: particleCount }).map((_, i) => {
             const cfg = particleConfig(i, particleCount);
@@ -380,7 +398,7 @@ export function LiquidGlassCard({
                   height: cfg.size,
                   borderRadius: 999,
                   background:
-                    "radial-gradient(circle, rgba(255,225,160,0.95), rgba(255,176,40,0))",
+                    `radial-gradient(circle, ${L.particles.color}f2, ${L.particles.color}00)`,
                   opacity: 0,
                   animation: `dokFloatUp ${cfg.duration}s linear ${cfg.delay}s infinite`,
                 }}
@@ -389,7 +407,11 @@ export function LiquidGlassCard({
           })}
         </div>
         {/* Specular */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 8, pointerEvents: "none" }}>
+        <div
+          {...layerProps("specular")}
+          aria-hidden
+          style={applyLayer(L.specular, { position: "absolute", inset: 0, zIndex: 8, pointerEvents: "none" })}
+        >
           <div
             style={{
               position: "absolute",
@@ -397,22 +419,23 @@ export function LiquidGlassCard({
               left: "-22%",
               width: "72%",
               height: "66%",
-              background: "radial-gradient(circle, rgba(255,255,255,0.34), transparent 68%)",
+              background: `radial-gradient(circle, rgba(255,255,255,${0.34 * L.specular.intensity}), transparent 68%)`,
               transform: "rotate(-12deg)",
-              opacity: 0.22,
+              opacity: 1,
             }}
           />
         </div>
         {/* Animated gold border */}
         <div
+          {...layerProps("border")}
           aria-hidden
-          style={{
+          style={applyLayer(L.border, {
             position: "absolute",
             inset: 0,
             zIndex: 9,
             borderRadius: "inherit",
             pointerEvents: "none",
-            padding: 1,
+            padding: L.border.width,
             background:
               "linear-gradient(135deg, var(--gold-1) , rgba(255,186,78,0.16) 28%, rgba(255,255,255,0.55) 48%, var(--gold-3) 70%, var(--gold-1))",
             backgroundSize: "280% 280%",
@@ -421,17 +444,18 @@ export function LiquidGlassCard({
             WebkitMaskComposite: "xor" as never,
             mask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
             maskComposite: "exclude",
-            animation: "dokBorderFlow 8s linear infinite",
-            opacity: 0.7,
-          }}
+            animation: `dokBorderFlow ${L.border.speed}s linear infinite`,
+          })}
         />
+
 
         {/* Topline */}
         {(toplineLeft || toplineRight) && (
           <div
+            {...layerProps("topline")}
             data-anim
             aria-hidden
-            style={{
+            style={applyLayer(L.topline, {
               position: "absolute",
               top: 18,
               left: 20,
@@ -447,7 +471,7 @@ export function LiquidGlassCard({
               letterSpacing: "0.22em",
               textTransform: "uppercase",
               pointerEvents: "none",
-            }}
+            })}
           >
             {toplineLeft ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -471,8 +495,9 @@ export function LiquidGlassCard({
         {/* Badge */}
         {badge && (
           <div
+            {...layerProps("badge")}
             data-anim
-            style={{
+            style={applyLayer(L.badge, {
               position: "absolute",
               top: 44,
               right: 18,
@@ -489,7 +514,7 @@ export function LiquidGlassCard({
               textTransform: "uppercase",
               background: "linear-gradient(180deg, var(--gold-1), var(--gold-2) 58%, var(--gold-3))",
               boxShadow: "0 8px 18px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.78)",
-            }}
+            })}
           >
             <span
               style={{
@@ -506,14 +531,15 @@ export function LiquidGlassCard({
 
         {/* Content panel */}
         <div
-          style={{
+          {...layerProps("content")}
+          style={applyLayer(L.content, {
             position: "absolute",
             left: 18,
             right: 18,
             bottom: 18,
             zIndex: 12,
             borderRadius: 24,
-          }}
+          })}
         >
           <div
             aria-hidden
