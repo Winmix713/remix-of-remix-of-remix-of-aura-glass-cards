@@ -1,3 +1,5 @@
+import type { LayerConfigMap } from "./layers";
+
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
 export interface Chip {
@@ -50,5 +52,8 @@ export interface LiquidGlassCardProps {
   holoIntensity?: number;
   /** Multiplier for particle count (0..2) */
   particleDensity?: number;
+  /** Per-layer overrides */
+  layers?: LayerConfigMap;
 }
+
 
