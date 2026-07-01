@@ -167,3 +167,91 @@
   70% { box-shadow: 0 0 0 8px rgba(255, 85, 55, 0); }
   100% { box-shadow: 0 0 0 0 rgba(255, 85, 55, 0); }
 }
+
+/* Input animation feedback */
+@keyframes inputFocus {
+  0% {
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 0 0 0 rgba(255, 214, 144, 0);
+  }
+  100% {
+    border-color: rgba(255, 220, 160, 0.4);
+    box-shadow: inset 0 0 0 2px rgba(255, 214, 144, 0.08);
+  }
+}
+
+@keyframes sliderThumbScale {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes borderGlimmer {
+  0% { border-color: rgba(255, 255, 255, 0.1); }
+  50% { border-color: rgba(255, 220, 160, 0.3); }
+  100% { border-color: rgba(255, 255, 255, 0.1); }
+}
+
+/* Input focus states */
+.input-focused:focus {
+  animation: inputFocus 0.3s ease-out forwards;
+}
+
+.input-focused {
+  transition: all 0.2s ease;
+}
+
+/* Slider thumb animation */
+.slider-focused [role="slider"] {
+  transition: all 0.2s ease;
+}
+
+.slider-focused [role="slider"]:active {
+  animation: sliderThumbScale 0.2s ease-out;
+}
+
+/* Layer item hover animation */
+.layer-item {
+  transition: all 0.15s ease;
+}
+
+.layer-item:hover {
+  animation: borderGlimmer 0.6s ease-in-out infinite;
+}
+
+/* Rarity button animation */
+.rarity-btn {
+  transition: all 0.2s ease;
+}
+
+.rarity-btn:hover {
+  transform: translateY(-1px);
+}
+
+.rarity-btn[aria-pressed="true"] {
+  animation: borderGlimmer 0.8s ease-in-out infinite;
+}
+
+/* Color button animation */
+.color-btn {
+  transition: all 0.2s ease;
+}
+
+.color-btn:active {
+  transform: scale(0.98);
+}
+
+/* Smooth tab transitions */
+@layer components {
+  .tabs-smooth [role="tablist"] {
+    @apply transition-all duration-200;
+  }
+
+  .tabs-smooth [role="tab"] {
+    @apply transition-all duration-200;
+  }
+
+  .tabs-smooth [role="tabpanel"] {
+    @apply animate-in fade-in duration-200;
+  }
+}

@@ -96,10 +96,10 @@ function Row({
   onChange: (v: number) => void;
 }) {
   return (
-    <div>
-      <div className="flex justify-between mb-1.5">
+    <div className="space-y-1">
+      <div className="flex justify-between mb-1">
         <Label className="text-xs text-white/70">{label}</Label>
-        <span className="text-xs text-white/50 font-mono">
+        <span className="text-xs text-white/50 font-mono text-right min-w-max ml-1">
           {step < 1 ? value.toFixed(2) : Math.round(value)}
           {suffix}
         </span>
@@ -110,6 +110,7 @@ function Row({
         step={step}
         value={[value]}
         onValueChange={([v]) => onChange(v)}
+        className="slider-focused"
       />
     </div>
   );
@@ -158,16 +159,16 @@ export function LayersPanel({ layers, onChange }: Props) {
   const current = layers[selected];
 
   return (
-    <div className="grid grid-cols-[130px_1fr] gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-2 sm:gap-3">
       {/* Layer tree */}
-      <div className="rounded-lg border border-white/10 bg-white/5 p-1 max-h-[420px] overflow-y-auto">
+      <div className="rounded-lg border border-white/10 bg-white/5 p-1 max-h-[200px] sm:max-h-[420px] overflow-y-auto order-2 sm:order-1">
         {LAYER_ORDER.map((id, i) => {
           const l = layers[id];
           const active = id === selected;
           return (
             <div
               key={id}
-              className={`group flex items-center gap-1 rounded px-1.5 py-1 cursor-pointer text-[11px] transition ${
+              className={`group flex items-center gap-1 rounded px-1.5 py-1 cursor-pointer text-[11px] transition layer-item ${
                 active ? "bg-amber-200/15 text-white" : "text-white/70 hover:bg-white/5"
               }`}
               onClick={() => setSelected(id)}
@@ -178,7 +179,7 @@ export function LayersPanel({ layers, onChange }: Props) {
                   e.stopPropagation();
                   toggleVisible(id);
                 }}
-                className="p-0.5 text-white/70 hover:text-white"
+                className="p-0.5 text-white/70 hover:text-white transition-colors"
                 aria-label={l.visible ? "Hide" : "Show"}
               >
                 {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
@@ -191,33 +192,33 @@ export function LayersPanel({ layers, onChange }: Props) {
       </div>
 
       {/* Inspector */}
-      <div className="space-y-3">
+      <div className="space-y-2 sm:space-y-3 order-1 sm:order-2">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] uppercase tracking-widest text-amber-200/90 font-bold">
+          <div className="text-[11px] uppercase tracking-widest text-amber-200/90 font-bold truncate">
             {LAYER_LABELS[selected]}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <Button
               size="sm"
               variant="ghost"
-              className={`h-7 px-2 text-[10px] ${
+              className={`h-6 sm:h-7 px-1.5 sm:px-2 text-[9px] sm:text-[10px] ${
                 solo === selected ? "bg-amber-200/20 text-white" : "text-white/70"
               }`}
               onClick={() => toggleSolo(selected)}
               title="Solo (isolate this layer)"
             >
-              <Focus className="h-3 w-3 mr-1" />
-              Solo
+              <Focus className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
+              <span className="hidden sm:inline">Solo</span>
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[10px] text-white/70"
+              className="h-6 sm:h-7 px-1.5 sm:px-2 text-[9px] sm:text-[10px] text-white/70"
               onClick={() => resetLayer(selected)}
               title="Reset layer"
             >
-              <RotateCcw className="h-3 w-3 mr-1" />
-              Reset
+              <RotateCcw className="h-2.5 w-2.5 sm:h-3 sm:w-3 sm:mr-1" />
+              <span className="hidden sm:inline">Reset</span>
             </Button>
           </div>
         </div>
@@ -231,7 +232,7 @@ export function LayersPanel({ layers, onChange }: Props) {
           step={0.01}
           onChange={(v) => patchLayer(selected, { opacity: v } as Partial<LayerConfigMap[typeof selected]>)}
         />
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label className="text-xs text-white/70">Blend</Label>
           <Select
             value={current.blend}
@@ -239,12 +240,12 @@ export function LayersPanel({ layers, onChange }: Props) {
               patchLayer(selected, { blend: v as BlendMode } as Partial<LayerConfigMap[typeof selected]>)
             }
           >
-            <SelectTrigger className="bg-white/5 border-white/15 text-white h-8 text-xs">
+            <SelectTrigger className="bg-white/5 border-white/15 text-white h-7 sm:h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="bg-neutral-950 border-white/15 text-white">
               {BLEND_MODES.map((b) => (
-                <SelectItem key={b} value={b}>
+                <SelectItem key={b} value={b} className="text-xs">
                   {b}
                 </SelectItem>
               ))}
