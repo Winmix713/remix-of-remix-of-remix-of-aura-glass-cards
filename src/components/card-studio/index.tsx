@@ -1,5 +1,5 @@
-import { useState, useCallback, type ChangeEvent } from "react";
-import { Download, Save, RotateCcw, Upload, Sparkles } from "lucide-react";
+import { useState, useCallback, useEffect, type ChangeEvent } from "react";
+import { Download, Save, RotateCcw, Upload, Sparkles, Undo2, Redo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -30,6 +30,8 @@ import type { Rarity } from "@/components/liquid-glass-card/types";
 import { exportCardZip } from "./export";
 import { LayersPanel } from "./layers-panel";
 import type { LayerConfigMap } from "@/components/liquid-glass-card/layers";
+import { useCardHistory } from "@/hooks/useCardHistory";
+import { useKeyboardShortcuts, formatShortcut } from "@/hooks/useKeyboardShortcuts";
 
 interface Props {
   config: CardConfig;
@@ -110,19 +112,28 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function CardStudio({ config, setConfig, save, reset }: Props) {
+export function CardStudio({ config: initialConfig, setConfig: setExternalConfig, save, reset: resetExternal }: Props) {
   const [exporting, setExporting] = useState(false);
+  const history = useCardHistory(initialConfig);
+
+  // Sync external setConfig with history
+  useEffect(() => {
+    setExternalConfig(history.config);
+  }, [history.config, setExternalConfig]);
 
   const update = useCallback(
-    (patch: Partial<CardConfig>) => setConfig({ ...config, ...patch }),
-    [config, setConfig],
+    (patch: Partial<CardConfig>) => {
+      const newConfig = { ...history.config, ...patch };
+      history.push(newConfig);
+    },
+    [history],
   );
 
   const updateContent = (patch: Partial<CardConfig["content"]>) =>
-    update({ content: { ...config.content, ...patch } });
+    update({ content: { ...history.config.content, ...patch } });
 
   const updateStyle = (patch: Partial<CardConfig["style"]>) =>
-    update({ style: { ...config.style, ...patch } });
+    update({ style: { ...history.config.style, ...patch } });
 
   const onImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -139,20 +150,31 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
     reader.readAsDataURL(file);
   };
 
-  const onSave = () => {
-    if (save(config)) toast.success("Konfiguráció mentve", { description: "Frissítés után is ez marad." });
+  const onSave = useCallback(() => {
+    if (save(history.config)) toast.success("Konfiguráció mentve", { description: "Frissítés után is ez marad." });
     else toast.error("Mentés sikertelen");
-  };
+  }, [save, history.config]);
 
-  const onReset = () => {
-    reset();
+  const onReset = useCallback(() => {
+    history.reset(DEFAULT_CONFIG);
+    resetExternal();
     toast("Visszaállítva alapértelmezettre");
-  };
+  }, [history, resetExternal]);
 
-  const onExport = async () => {
+  const onUndo = useCallback(() => {
+    history.undo();
+    toast.success("Visszavonva", { duration: 1500 });
+  }, [history]);
+
+  const onRedo = useCallback(() => {
+    history.redo();
+    toast.success("Ismételt", { duration: 1500 });
+  }, [history]);
+
+  const onExport = useCallback(async () => {
     setExporting(true);
     try {
-      await exportCardZip(config);
+      await exportCardZip(history.config);
       toast.success("ZIP letöltve");
     } catch (err) {
       console.error(err);
@@ -160,9 +182,19 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
     } finally {
       setExporting(false);
     }
+  }, [history.config]);
+
+  const onRarityChange = (r: Rarity) => {
+    const newConfig = applyRarityPreset(history.config, r);
+    history.push(newConfig);
   };
 
-  const onRarityChange = (r: Rarity) => setConfig(applyRarityPreset(config, r));
+  // Register keyboard shortcuts
+  useKeyboardShortcuts({
+    onSave,
+    onUndo: history.canUndo ? onUndo : undefined,
+    onRedo: history.canRedo ? onRedo : undefined,
+  });
 
   return (
     <aside
@@ -230,7 +262,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
             <div className="space-y-1">
               <Label className="text-xs text-white/70">Főcím</Label>
               <Input
-                value={config.content.title}
+                value={history.config.content.title}
                 maxLength={24}
                 onChange={(e) => updateContent({ title: e.target.value })}
                 className="bg-white/5 border-white/15 text-white text-sm h-9 input-focused"
@@ -239,7 +271,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
             <div className="space-y-1">
               <Label className="text-xs text-white/70">Kötőszó</Label>
               <Input
-                value={config.content.titleSmall}
+                value={history.config.content.titleSmall}
                 maxLength={8}
                 onChange={(e) => updateContent({ titleSmall: e.target.value })}
                 className="bg-white/5 border-white/15 text-white text-sm h-9 input-focused"
@@ -248,7 +280,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
             <div className="space-y-1">
               <Label className="text-xs text-white/70">Akcentus szó</Label>
               <Input
-                value={config.content.titleAccent}
+                value={history.config.content.titleAccent}
                 maxLength={20}
                 onChange={(e) => updateContent({ titleAccent: e.target.value })}
                 className="bg-white/5 border-white/15 text-white text-sm h-9 input-focused"
@@ -271,7 +303,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
               <Label className="text-xs text-white/70">…vagy külső URL</Label>
               <Input
                 placeholder="https://..."
-                value={config.image.kind === "url" ? config.image.src : ""}
+                value={history.config.image.kind === "url" ? history.config.image.src : ""}
                 onChange={(e) => update({ image: { src: e.target.value, kind: "url" } })}
                 className="bg-white/5 border-white/15 text-white text-sm h-9 input-focused"
               />
@@ -292,7 +324,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
             <SectionTitle>Ritkasági téma</SectionTitle>
             <div className="grid grid-cols-2 gap-2">
               {RARITIES.map((r) => {
-                const active = config.rarity === r.key;
+                const active = history.config.rarity === r.key;
                 return (
                   <button
                     key={r.key}
@@ -323,13 +355,13 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
           <TabsContent value="style" className="mt-0 sm:mt-4 space-y-3 sm:space-y-4">
             <SectionTitle>Cím gradient</SectionTitle>
             <div className="flex gap-2 flex-wrap">
-              {config.style.titleGradient.map((c, i) => (
+              {history.config.style.titleGradient.map((c, i) => (
                 <ColorField
                   key={i}
                   label={`Stop ${i + 1}`}
                   value={c}
                   onChange={(next) => {
-                    const arr = [...config.style.titleGradient] as [string, string, string];
+                    const arr = [...history.config.style.titleGradient] as [string, string, string];
                     arr[i] = next;
                     updateStyle({ titleGradient: arr });
                   }}
@@ -339,13 +371,13 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
 
             <SectionTitle>Border gradient</SectionTitle>
             <div className="flex gap-2 flex-wrap">
-              {config.style.borderGradient.map((c, i) => (
+              {history.config.style.borderGradient.map((c, i) => (
                 <ColorField
                   key={i}
                   label={`Border ${i + 1}`}
                   value={c}
                   onChange={(next) => {
-                    const arr = [...config.style.borderGradient] as [string, string];
+                    const arr = [...history.config.style.borderGradient] as [string, string];
                     arr[i] = next;
                     updateStyle({ borderGradient: arr });
                   }}
@@ -358,7 +390,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs text-white/70">Display</Label>
                 <Select
-                  value={config.style.fontDisplay}
+                  value={history.config.style.fontDisplay}
                   onValueChange={(v) => updateStyle({ fontDisplay: v as FontPreset })}
                 >
                   <SelectTrigger className="bg-white/5 border-white/15 text-white h-8 text-xs">
@@ -374,7 +406,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs text-white/70">Body</Label>
                 <Select
-                  value={config.style.fontSans}
+                  value={history.config.style.fontSans}
                   onValueChange={(v) => updateStyle({ fontSans: v as FontPreset })}
                 >
                   <SelectTrigger className="bg-white/5 border-white/15 text-white h-8 text-xs">
@@ -394,39 +426,39 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
               <div>
                 <div className="flex justify-between mb-1.5">
                   <Label className="text-xs text-white/70">Sarok-lekerekítés</Label>
-                  <span className="text-xs text-white/50 font-mono">{config.style.radius}px</span>
+                  <span className="text-xs text-white/50 font-mono">{history.config.style.radius}px</span>
                 </div>
                 <Slider
                   min={16}
                   max={48}
                   step={1}
-                  value={[config.style.radius]}
+                  value={[history.config.style.radius]}
                   onValueChange={([v]) => updateStyle({ radius: v })}
                 />
               </div>
               <div>
                 <div className="flex justify-between mb-1.5">
                   <Label className="text-xs text-white/70">Holo intenzitás</Label>
-                  <span className="text-xs text-white/50 font-mono">{config.style.holoIntensity.toFixed(2)}</span>
+                  <span className="text-xs text-white/50 font-mono">{history.config.style.holoIntensity.toFixed(2)}</span>
                 </div>
                 <Slider
                   min={0}
                   max={1.5}
                   step={0.05}
-                  value={[config.style.holoIntensity]}
+                  value={[history.config.style.holoIntensity]}
                   onValueChange={([v]) => updateStyle({ holoIntensity: v })}
                 />
               </div>
               <div>
                 <div className="flex justify-between mb-1.5">
                   <Label className="text-xs text-white/70">Részecske sűrűség</Label>
-                  <span className="text-xs text-white/50 font-mono">{config.style.particleDensity.toFixed(2)}</span>
+                  <span className="text-xs text-white/50 font-mono">{history.config.style.particleDensity.toFixed(2)}</span>
                 </div>
                 <Slider
                   min={0}
                   max={2}
                   step={0.1}
-                  value={[config.style.particleDensity]}
+                  value={[history.config.style.particleDensity]}
                   onValueChange={([v]) => updateStyle({ particleDensity: v })}
                 />
               </div>
@@ -436,7 +468,7 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
           {/* LAYERS */}
           <TabsContent value="layers" className="mt-0 sm:mt-4">
             <LayersPanel
-              layers={config.layers}
+              layers={history.config.layers}
               onChange={(next: LayerConfigMap) => update({ layers: next })}
             />
           </TabsContent>
@@ -458,10 +490,33 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
             background: "linear-gradient(180deg,#fff4d2,#ffd98f 55%,#df9a36)",
             boxShadow: "0 8px 20px rgba(223,154,54,0.35), inset 0 1px 0 rgba(255,255,255,0.7)",
           }}
+          title={formatShortcut("save")}
         >
           <Save className="h-3 w-3 sm:h-4 sm:w-4 mr-1.5" />
           <span className="hidden sm:inline">Mentés</span>
           <span className="sm:hidden">Save</span>
+        </Button>
+        <Button
+          onClick={onUndo}
+          disabled={!history.canUndo}
+          variant="ghost"
+          size="sm"
+          className="text-white/60 hover:text-white hover:bg-white/10 disabled:opacity-40 h-8 w-8 p-0"
+          aria-label="Undo"
+          title={`Undo ${formatShortcut("undo")}`}
+        >
+          <Undo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+        </Button>
+        <Button
+          onClick={onRedo}
+          disabled={!history.canRedo}
+          variant="ghost"
+          size="sm"
+          className="text-white/60 hover:text-white hover:bg-white/10 disabled:opacity-40 h-8 w-8 p-0"
+          aria-label="Redo"
+          title={`Redo ${formatShortcut("redo")}`}
+        >
+          <Redo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </Button>
         <Button
           onClick={onExport}
@@ -478,7 +533,8 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
           variant="ghost"
           size="sm"
           className="text-white/60 hover:text-white hover:bg-white/10 h-8 w-8 p-0"
-          aria-label="Reset"
+          aria-label="Reset to default"
+          title="Reset"
         >
           <RotateCcw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </Button>
