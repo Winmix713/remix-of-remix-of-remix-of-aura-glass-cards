@@ -28,6 +28,8 @@ import {
 } from "@/components/liquid-glass-card/config";
 import type { Rarity } from "@/components/liquid-glass-card/types";
 import { exportCardZip } from "./export";
+import { LayersPanel } from "./layers-panel";
+import type { LayerConfigMap } from "@/components/liquid-glass-card/layers";
 
 interface Props {
   config: CardConfig;
