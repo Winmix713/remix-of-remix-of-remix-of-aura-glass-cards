@@ -421,6 +421,14 @@ export function CardStudio({ config, setConfig, save, reset }: Props) {
               </div>
             </div>
           </TabsContent>
+
+          {/* LAYERS */}
+          <TabsContent value="layers" className="mt-4">
+            <LayersPanel
+              layers={config.layers}
+              onChange={(next: LayerConfigMap) => update({ layers: next })}
+            />
+          </TabsContent>
         </Tabs>
       </div>
 
